@@ -38,6 +38,19 @@ class TestEvaluation(unittest.TestCase):
         with self.assertRaises(ValueError):
             selection(rows[:-1])
 
+    def test_local_selection(self):
+        rows = [dict(method=m, pair=i, preset=p, failure=None, used=4096,
+                     regret_by_round=[1.0] + [score] * 32)
+                for m, score in (("starter", .5), ("local", .3))
+                for i in PRACTICE for p in PRESETS]
+        self.assertEqual(selection(rows, "local"), "local")
+        for row in rows:
+            if row["method"] == "local":
+                row["regret_by_round"][-1] = .5 - 1e-10
+        self.assertEqual(selection(rows, "local"), "starter")
+        rows[-1]["used"] = 3968
+        self.assertIsNone(selection(rows, "local"))
+
     def test_controls(self):
         source = (ROOT / "solvers/astra.py").read_text()
         random = variant(source, "random_batch")

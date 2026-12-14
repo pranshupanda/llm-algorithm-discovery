@@ -20,30 +20,32 @@ def write(path, data):
     path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
 
 
-def selection(rows):
-    """The starter remains the incumbent unless Astra wins on all nine rows in aggregate."""
+def selection(rows, candidate="astra"):
+    """Compare one proposal with the starter on all nine practice instances."""
     expected = {(i, p) for i in PRACTICE for p in PRESETS}
     scores = {}
-    for name in ("starter", "astra"):
+    for name in ("starter", candidate):
         group = [r for r in rows if r["method"] == name]
         if len(group) != len(expected) or {(r["pair"], r["preset"]) for r in group} != expected:
             raise ValueError("Expected nine distinct practice instances per method")
         if any(r["failure"] or r["used"] != ROUNDS * BATCH for r in group):
             return None
         scores[name] = summary(group)["mean_simple_regret"]
-    return "astra" if scores["astra"] < scores["starter"] - 1e-9 else "starter"
+    return candidate if scores[candidate] < scores["starter"] - 1e-9 else "starter"
 
 
-def verify_practice(folder, setup):
+def verify_practice(folder, setup, candidate="astra"):
     saved = json.loads((folder / "setup.json").read_text())
     if saved != dict(setup, split="practice"):
         raise ValueError("Practice must use the same programs, image and evaluator")
     records = (folder / "records.jsonl").read_text().splitlines()
-    if selection([json.loads(line) for line in records]) != "astra":
-        raise ValueError("Astra did not qualify on practice")
+    if selection([json.loads(line) for line in records], candidate) != candidate:
+        raise ValueError(f"{candidate} did not qualify on practice")
 
 
-async def run(out, sources, tag, split="practice", practice=None):
+async def run(out, sources, tag, split="practice", practice=None, *, candidate="astra"):
+    if candidate not in ("astra", "local"):
+        raise ValueError("Expected an Astra or local proposal")
     for source in sources.values():
         check_source(source)
     image = image_id(tag)
@@ -51,7 +53,7 @@ async def run(out, sources, tag, split="practice", practice=None):
                  programs={k: digest(v.encode()) for k, v in sources.items()},
                  evaluator={p.name: digest(p.read_bytes()) for p in sorted(PUBLIC.glob("*.py"))})
     if split != "practice":
-        verify_practice(practice, setup)
+        verify_practice(practice, setup, candidate)
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     write(out / "setup.json", setup)
     frozen = out / "frozen"
@@ -87,8 +89,10 @@ async def run(out, sources, tag, split="practice", practice=None):
     report = {m: summary([r for r in rows if r["method"] == m]) for m in sources}
     for name, stats in report.items():
         print(name, "mean final regret", stats["mean_simple_regret"], "failures", stats["failures"])
-    if split == "practice" and {"starter", "astra"} <= sources.keys():
-        print("Practice selection:", selection(rows))
+    if split == "practice" and {"starter", candidate} <= sources.keys():
+        winner = selection(rows, candidate)
+        write(out / "selection.json", {"candidate": candidate, "selected": winner})
+        print("Practice selection:", winner)
     write(out / "summary.json", report)
     return report
 
