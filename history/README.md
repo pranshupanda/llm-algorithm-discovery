@@ -1,8 +1,8 @@
 # Earlier experiments
 
-The earlier experiments help explain why we limited the information that
-the model and its program could use. The experiments used different rules.
-Each table below compares programs within one experiment.
+We studied how Astra used practice scores and details of the benchmark.
+Each table compares results within one experiment. The earlier runs
+used different rules from the [current comparison](../README.md).
 
 Run `python3 analysis/history.py` from the repository root to check the
 program files and reproduce the tables from saved records. The script
@@ -33,8 +33,8 @@ for a particular form, $y=(3/4)^a(1/2)^b$, where $a$ and $b$ are
 nonnegative integers. For example, 0.375 equals 0.75 times 0.5.
 The [C function](feedback/proposal-03.py#L22) tests four symbols at
 specific offsets. Both choices fit a product of partial matches to
-four-symbol patterns. The code tells us what the program assumed.
-It cannot tell us how Astra came up with the assumption.
+four-symbol patterns. The code shows which rule the program tested. It cannot tell us how
+Astra came up with the rule.
 
 Mean final simple regret on the [five released seeds](feedback/released.jsonl)
 at each length was as follows. Lower regret is better.

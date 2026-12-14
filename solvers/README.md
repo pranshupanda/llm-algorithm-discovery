@@ -17,7 +17,7 @@ choose which candidates to evaluate.
    Both use the fraction of positions where two sequences agree.
    One model gives more weight to close matches. A third model predicts
    feasibility once the program has seen an infeasible sequence.
-2. [Propose edits](astra.py#L161) to high scoring sequences and combine
+2. [Propose edits](astra.py#L161) to sequences with high scores and combine
    parts of different parents. The program estimates how changing a
    single symbol would affect the predicted objective. It adds randomness
    to explore combinations of edits.
@@ -35,7 +35,7 @@ each step contributes.
 
 ### GPT-OSS 20B
 
-The [GPT-OSS program](gpt_oss.py#L39) keeps the best 128 sequences seen so
+The [GPT-OSS program](gpt_oss.py#L40) keeps the best 128 sequences seen so
 far. It samples parents uniformly from that group. For each candidate it
 chooses a random symbol replacement with probability 0.4, a single cut
 between two parents with probability 0.3 or a new random sequence with

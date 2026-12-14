@@ -5,17 +5,26 @@ starter changes one symbol at a time in the best sequence found so far.
 Astra wrote a program that predicts which edits will help. GPT-OSS wrote
 a genetic algorithm that combines parts of earlier sequences.
 
-Both programs beat the starter on average on nine practice problems.
-A conventional hill climber did better than either. We also tested Astra
-and the starter on 30 new problems. Astra improved on the starter overall,
-but the starter did better on the longest sequences.
+Hill climbing performed best across nine practice problems. Both programs
+written by the models also improved on the starter. On 30 new problems,
+Astra reduced mean regret by 29% compared with the starter. The starter
+still performed better on the longest sequences.
 
 ## How we measured performance
 
 We used [Ehrlich functions](https://arxiv.org/abs/2407.00236), a synthetic
 benchmark for sequence design. Each sequence uses an alphabet of 20 symbols.
-Some adjacent pairs are forbidden. A feasible sequence earns a higher
-score when it matches hidden patterns called motifs.
+A sequence is feasible if it contains no forbidden adjacent pairs.
+
+Each hidden pattern, or motif, specifies four symbols and the gaps between
+them. The scorer tries every possible starting position and keeps the
+largest fraction of matching symbols for each motif. It multiplies the
+fractions to score a feasible sequence. For example, matching three of
+four symbols in one motif and two of four in the other gives
+$0.75 \times 0.5 = 0.375$.
+
+The models received the [task instructions and starter](agent/README.md)
+without the motif rule or any practice results. Each wrote one program.
 
 Every program received the same 128 scored examples for each problem.
 It then proposed 32 batches of 128 sequences. Repeated and infeasible
@@ -40,9 +49,9 @@ had eight, so the last setting changes both length and motif count.
 | Astra | 0.0833 | 0.3125 | 0.8154 | 0.4038 |
 | GPT-OSS 20B | 0.0000 | 0.3125 | 0.9333 | 0.4153 |
 
-Each model wrote one program from the [same instructions and starter](agent/README.md).
-Neither model saw practice results before writing its program. The evaluator
-checked each proposal against the starter. Both qualified for further testing.
+The evaluator checked each proposal against the starter. Both qualified
+for further testing. The two genetic algorithms use different rules for
+choosing parents and keeping candidates. See the [program descriptions](solvers/README.md).
 
 ## Held-out results
 
@@ -75,8 +84,9 @@ were products of powers of 0.75 and 0.5. The first prompt gave no formula.
 In a separate experiment, a program written with access to the formula
 found 38 optima in 40 problems. When we replaced the product of motif
 scores with their arithmetic mean, the same program found none.
-The [earlier experiments](history/README.md) used different rules, so
-we report their results separately.
+Random search also improved under the new rule. We report the
+[results for both scoring rules](history/README.md#what-happened-when-we-changed-the-scoring-rule)
+separately from the current comparison.
 
 ## Check the results
 
