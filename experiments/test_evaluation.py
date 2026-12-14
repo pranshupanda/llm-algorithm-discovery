@@ -1,9 +1,10 @@
 """Run with python -m unittest discover -s experiments."""
 import unittest
 
+from controls import variant
 from evaluate import PRACTICE, PRESETS, selection
 from policy import check_source
-from runtime import PairedInstance
+from runtime import PairedInstance, ROOT
 from score import summary
 
 
@@ -36,6 +37,18 @@ class TestEvaluation(unittest.TestCase):
         self.assertIsNone(summary(rows)["mean_simple_regret"])
         with self.assertRaises(ValueError):
             selection(rows[:-1])
+
+    def test_controls(self):
+        source = (ROOT / "solvers/astra.py").read_text()
+        random = variant(source, "random_batch")
+        disabled = variant(source, "no_feasibility")
+        for code in (random, disabled):
+            check_source(code)
+            compile(code, "submission.py", "exec")
+        self.assertIn("batch_rng.choice(n, 128, replace=False)", random)
+        self.assertEqual(disabled.count("0.0*fc*"), 2)
+        with self.assertRaises(ValueError):
+            variant(source + "# modified", "random_batch")
 
     def test_static_policy(self):
         with self.assertRaises(ValueError):

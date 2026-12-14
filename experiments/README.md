@@ -43,3 +43,25 @@ reads the seeds.
 
 Use the same hardware and image for timing comparisons. A rebuild can
 change dependency versions, timing or floating-point behavior.
+
+## Optional controls
+
+The [two controls](controls.py) are for future experiments. Neither
+contributed to the published files in `results/`. Both start with the
+same frozen source and retain the original prediction computations.
+
+- `random_batch` replaces the final 128 choices with a uniform sample
+  without replacement from that round's candidate pool. A separate
+  random generator picks the batch. The models still guide the pool,
+  which can diverge across runs once the programs receive different replies.
+- `no_feasibility` zeros the learned feasibility model's contribution to
+  mutation gains and the acquisition penalty. The program still recognizes
+  infeasible replies and retains the separate unseen-symbol penalty.
+
+```sh
+.venv/bin/python experiments/evaluate.py runs/controls --methods starter astra random_batch no_feasibility
+```
+
+The runner saves the exact generated Python files under `frozen/`.
+These tests address the effect of using the predictions. They do not
+measure the time saved by eliminating the computations.

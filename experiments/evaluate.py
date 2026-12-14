@@ -6,6 +6,7 @@ from pathlib import Path
 import secrets
 import time
 
+from controls import CONTROLS, variant
 from policy import check_source
 from runtime import ROOT, PUBLIC, digest, evaluate, image_id
 from genbo import BATCH, PRESETS, PROTOCOL, ROUNDS
@@ -96,7 +97,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("output", type=Path, help="New directory for this evaluation")
     p.add_argument("--image", default="llm-worker:local")
-    p.add_argument("--methods", nargs="+", choices=METHODS, default=["starter", "astra"])
+    p.add_argument("--methods", nargs="+", choices=METHODS + CONTROLS, default=["starter", "astra"])
     p.add_argument("--split", choices=["practice", "paper", "fresh"], default="practice")
     p.add_argument("--practice", type=Path, help="Matching practice directory for final splits")
     args = p.parse_args()
@@ -104,7 +105,11 @@ def main():
         p.error("Pass --practice with a completed practice run")
     if args.split == "fresh" and args.output.resolve().is_relative_to(ROOT):
         p.error("Keep the fresh split in a private directory outside this repository")
-    sources = {m: (ROOT / "solvers" / f"{m}.py").read_text() for m in args.methods}
+    sources = {}
+    for method in args.methods:
+        base = "astra" if method in CONTROLS else method
+        source = (ROOT / "solvers" / f"{base}.py").read_text()
+        sources[method] = variant(source, method) if method in CONTROLS else source
     report = asyncio.run(run(args.output, sources, args.image, args.split, args.practice))
     if any(r["failures"] for r in report.values()):
         raise SystemExit("Incomplete evaluation. See records.jsonl for failures.")
