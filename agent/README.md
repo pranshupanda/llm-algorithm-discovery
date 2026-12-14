@@ -1,25 +1,35 @@
-# What the model saw
+# What the models received
 
-The [prompt](task/instruction.md) contains the developer and user messages,
-including the entire starter. GPT-6.2 Astra returned [one Python file](../solvers/astra.py)
-at xhigh reasoning effort. The original Codex run used no tools. The
-label “Proposal 1 of 5” came from the planned search budget. This trial
-stopped after the first response. The model saw no practice curves or
-instance data. Its program later received observations at runtime.
+Both models received the [instructions and starter](task/instruction.md).
+The prompt describes the sequence lengths, the 20 possible symbols
+and the evaluation budget. It gives the definition of regret and asks
+for a Python program. It omits the scoring formula, hidden patterns
+and practice results.
 
-[Configuration](config.json) records the prompt digest and tool settings.
-[Generation metadata](generation.json) records token counts, model call
-time and the SHA-256 hash of the response. Neither file contains credentials.
+Each model returned one program without using tools. The label
+"Proposal 1 of 5" came from the planned search budget. We stopped
+after one response from each model. Only the running programs saw
+the starting examples and the replies to their batches.
+
+| Model | How we requested the program | Saved files |
+| --- | --- | --- |
+| GPT-6.2 Astra | Codex used the developer and user messages at xhigh reasoning effort. | [Settings](config.json), [receipt](generation.json), [source](../solvers/astra.py) |
+| GPT-OSS 20B | Ollama used the developer text as the system message and kept the user text unchanged. | [Request](gpt_oss/request.json), [runtime](gpt_oss/runtime.json), [receipt](gpt_oss/receipt.json), [source](../solvers/gpt_oss.py) |
+
+We used the same task text. The model runtimes can apply different chat
+templates and reasoning settings. See the [local instructions](local.md)
+to generate another program or [replay the saved programs](../experiments/README.md)
+to reproduce the comparison.
 
 ## Optional Harbor replay
 
-This reuses the saved response in place of generation. Harbor transfers
-the submission out of the offline task environment. The host verifier
-checks its bytes, runs all nine practice instances in the Docker scorer
-and returns one minus mean final regret, or zero for an incomplete split.
+Harbor copies the saved Astra response from the offline task environment.
+The verifier checks the file against the original and passes it to the
+host scorer. The scorer runs the nine practice problems in Docker.
 
-First follow the [scorer setup](../experiments/README.md). From the repo
-root on Apple Silicon, use a separate Python 3.12 environment for Harbor.
+First complete the [scorer setup](../experiments/README.md#set-up-the-scorer).
+On Apple Silicon, run the following commands from the repository root.
+Harbor uses a separate Python 3.12 environment.
 
 ```sh
 uv venv --python 3.12 .venv-harbor
@@ -32,8 +42,8 @@ PYTHONPATH=agent .venv-harbor/bin/harbor run \
   --jobs-dir runs/harbor --job-name replay
 ```
 
-Use a new job name for each replay. The expected Harbor reward is about
-0.59625, corresponding to practice regret 0.40375. Read the full records
-under `runs/harbor/replay/*/verifier/practice/`. Set `WORKER_IMAGE` to
-use a different local image tag. This replay requires no Codex login
-and never requests a new model response.
+Harbor reports one minus mean final regret, or zero for an incomplete
+run. The expected reward is 0.59625 for mean regret 0.40375.
+Read the records under `runs/harbor/replay/*/verifier/practice/`.
+Use a new job name for each replay. Set `WORKER_IMAGE` to change the
+local image tag.

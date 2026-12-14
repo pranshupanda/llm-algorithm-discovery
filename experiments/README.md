@@ -1,68 +1,83 @@
-# Rerunning the comparison
+# Score the saved programs
 
-From the repository root, use Docker with at least eight CPUs and 3 GiB
-available to a worker. The original worker ran on Linux ARM64. The scorer
-runs on the host with Python 3.11. These commands use uv.
+You can reproduce the practice results without a model login. The host
+runs the scorer with Python 3.11. Docker runs each program on CPU.
+The original worker used Linux ARM64, eight CPUs and 3 GiB of memory.
+
+## Set up the scorer
+
+From the repository root, start Docker and run the commands below.
 
 ```sh
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 docker build -t llm-worker:local benchmark
 .venv/bin/python -m unittest discover -s experiments
-.venv/bin/python experiments/evaluate.py runs/practice
 ```
 
-The worker has no network or host mounts. Each session has a 300-second
-limit after startup. The Dockerfile preserves the original image recipe.
-The submissions use Python, NumPy, SciPy and CPU PyTorch. The host screens
-the source and checks the shape and range of every batch. The static
-screen alone does not establish isolation.
-
-Practice uses seeds 1, 2 and 3 at lengths 15, 32 and 64. The runner checks
-that programs receive identical initial observations. It records 33 regret
-values per run, starting before batch one. A failed instance invalidates the
-split mean for that method. A proposal qualifies for final evaluation only if it completes all nine
-instances and beats the starter by more than 1e-9 on average. This rule
-applies to both Astra and [local model runs](../agent/local.md).
-
-The following optional commands include both conventional baselines.
-Use a new output directory each time. The final commands require a
-successful practice comparison with the same source hashes and image.
+## Reproduce the practice table
 
 ```sh
-.venv/bin/python experiments/evaluate.py runs/all --methods starter astra hill_climb genetic
-.venv/bin/python experiments/evaluate.py runs/released --split paper --practice runs/all --methods starter astra hill_climb genetic
-.venv/bin/python experiments/evaluate.py ../private-eval --split fresh --practice runs/all --methods starter astra hill_climb genetic
+.venv/bin/python experiments/evaluate.py runs/all \
+  --methods starter astra gpt_oss hill_climb genetic
+python3 analysis/report.py --check-comparison runs/all
 ```
 
-The released and fresh splits answer different questions. The former uses
-the five GenBO seeds. The latter samples ten new seeds *after* freezing all
-programs. It cannot regenerate the original private instances. Keep the
-fresh directory private. Each run saves source snapshots, a seed list,
-the evaluation setup, individual records and a summary. Only the host
-reads the seeds.
+The check compares all 45 regret curves and counts of infeasible sequences
+against the [saved results](../results/README.md). Use a new directory
+for each run. To check only the original starter and Astra comparison, run
 
-Use the same hardware and image for timing comparisons. A rebuild can
-change dependency versions, timing or floating-point behavior.
+```sh
+.venv/bin/python run.py --backend replay
+python3 analysis/report.py --check-practice runs/replay/practice
+```
+
+The evaluator uses seeds 1, 2 and 3 at each length. It verifies that all
+programs receive the same starting sequences and objective values.
+Only the host can generate starting examples. The offline worker sends
+batches to the host and receives objective values in return.
+
+Each program has 300 seconds per problem after the worker starts.
+The evaluator leaves the mean undefined if any problem fails.
+For each model, the program must complete all nine problems and beat
+the starter's mean regret by more than 1e-9 to qualify for a final test.
+
+## Run a new comparison
+
+Use the same programs and Docker image as the practice run. The first
+command uses the five released GenBO seeds. The second draws ten new
+seeds after saving the programs. Each command tests all five programs
+on the same problems within that run.
+
+```sh
+.venv/bin/python experiments/evaluate.py runs/released \
+  --split paper --practice runs/all --methods starter astra gpt_oss hill_climb genetic
+.venv/bin/python experiments/evaluate.py ../private-eval \
+  --split fresh --practice runs/all --methods starter astra gpt_oss hill_climb genetic
+```
+
+Keep the private directory outside the repository. It contains the
+seeds and program copies. A new run cannot reproduce the original private
+instances. Use the [saved records](../results/heldout.jsonl) to check
+the original test statistics.
 
 ## Optional controls
 
-The [two controls](controls.py) are for future experiments. Neither
-contributed to the published files in `results/`. Both start with the
-same frozen source and retain the original prediction computations.
+We prepared [two changes](controls.py) to the Astra program for future
+experiments. Neither appears in the reported results.
 
-- `random_batch` replaces the final 128 choices with a uniform sample
-  without replacement from that round's candidate pool. A separate
-  random generator picks the batch. The models still guide the pool,
-  which can diverge across runs once the programs receive different replies.
-- `no_feasibility` zeros the learned feasibility model's contribution to
-  mutation gains and the acquisition penalty. The program still recognizes
-  infeasible replies and retains the separate unseen-symbol penalty.
+- `random_batch` chooses 128 distinct candidates uniformly from the pool
+  in each round. The models still guide how the program builds the pool.
+  Later pools may differ because the program observes different scores.
+- `no_feasibility` removes the learned feasibility estimate from edit
+  selection and batch ranking. The program still recognizes infeasible
+  replies and penalizes symbols it has never seen at a position.
+
+Both programs keep the original prediction calculations. The controls
+test the effect of using the predictions on regret. They cannot measure
+the time saved by skipping the calculations.
 
 ```sh
-.venv/bin/python experiments/evaluate.py runs/controls --methods starter astra random_batch no_feasibility
+.venv/bin/python experiments/evaluate.py runs/controls \
+  --methods starter astra random_batch no_feasibility
 ```
-
-The runner saves the exact generated Python files under `frozen/`.
-These tests address the effect of using the predictions. They do not
-measure the time saved by eliminating the computations.
