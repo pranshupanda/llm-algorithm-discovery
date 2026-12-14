@@ -1,0 +1,40 @@
+[
+  {
+    "turn": 0,
+    "status": "baseline",
+    "mean_simple_regret": 0.4333767361111111
+  },
+  {
+    "turn": 1,
+    "status": "graded",
+    "mean_simple_regret": 0.1111111111111111,
+    "failures": 0,
+    "selected": true
+  },
+  {
+    "turn": 2,
+    "status": "graded",
+    "mean_simple_regret": 0.027777777777777776,
+    "failures": 0,
+    "selected": true
+  },
+  {
+    "turn": 3,
+    "status": "graded",
+    "mean_simple_regret": 0.0,
+    "failures": 0,
+    "selected": true
+  },
+  {
+    "turn": 4,
+    "status": "graded",
+    "mean_simple_regret": 0.0,
+    "failures": 0
+  },
+  {
+    "turn": 5,
+    "status": "graded",
+    "mean_simple_regret": 0.0,
+    "failures": 0
+  }
+]

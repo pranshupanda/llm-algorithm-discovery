@@ -1,0 +1,76 @@
+{
+  "image": "sha256:c55770296d9a8251751f3b4cc5c3f8a0c89f8d60ace659d2402aa58663b9edbb",
+  "frozen_sha256": "fd6cb837d6b9f634ff120cf228c46bc57107a4da8105219bf725d797116c657f",
+  "results": {
+    "product": {
+      "mean_gain": 0.811810302734375,
+      "mean_best_successful": 0.987890625,
+      "failures": 0,
+      "instances": 40,
+      "reached_ceiling": 38,
+      "per_preset": {
+        "s128_easy": {
+          "mean_gain": 0.55,
+          "mean_best_successful": 1.0,
+          "failures": 0,
+          "instances": 10
+        },
+        "s128_med": {
+          "mean_gain": 0.82421875,
+          "mean_best_successful": 1.0,
+          "failures": 0,
+          "instances": 10
+        },
+        "s128_hard": {
+          "mean_gain": 0.8980712890625,
+          "mean_best_successful": 0.9515625,
+          "failures": 0,
+          "instances": 10
+        },
+        "s128_xhard": {
+          "mean_gain": 0.974951171875,
+          "mean_best_successful": 1.0,
+          "failures": 0,
+          "instances": 10
+        }
+      },
+      "mean_random_best": 0.176080322265625,
+      "mean_queries": 55.8
+    },
+    "mean": {
+      "mean_gain": 0.01875,
+      "mean_best_successful": 0.62578125,
+      "failures": 0,
+      "instances": 40,
+      "reached_ceiling": 0,
+      "per_preset": {
+        "s128_easy": {
+          "mean_gain": 0.05,
+          "mean_best_successful": 0.725,
+          "failures": 0,
+          "instances": 10
+        },
+        "s128_med": {
+          "mean_gain": 0.025,
+          "mean_best_successful": 0.675,
+          "failures": 0,
+          "instances": 10
+        },
+        "s128_hard": {
+          "mean_gain": -0.0125,
+          "mean_best_successful": 0.4625,
+          "failures": 0,
+          "instances": 10
+        },
+        "s128_xhard": {
+          "mean_gain": 0.0125,
+          "mean_best_successful": 0.640625,
+          "failures": 0,
+          "instances": 10
+        }
+      },
+      "mean_random_best": 0.60703125,
+      "mean_queries": 100.0
+    }
+  }
+}
