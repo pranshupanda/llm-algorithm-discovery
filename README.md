@@ -43,6 +43,22 @@ average difference per seed.
 
 ## Run the code
 
+After [setting up the Docker worker](experiments/README.md), choose one path.
+Replay uses the saved Astra program. The second command sends one request
+to a [local vLLM server](agent/local.md) on port 8000. Both grade the program
+against the same starter on nine practice instances.
+
+```sh
+.venv/bin/python run.py --backend replay
+.venv/bin/python run.py --backend vllm --model openai/gpt-oss-20b
+```
+
+The local model is optional. Its results stay under `runs/` and do not
+change the comparison above. Use `--generate-only` on a GPU node if Docker
+is available only on the evaluation machine.
+
+## Other ways to reproduce the experiment
+
 - [Replay the public practice split](experiments/README.md) in Docker.
   After the default run, use `python3 analysis/report.py --check-practice runs/practice`
   to compare all 18 trajectories and infeasible counts with the archive.

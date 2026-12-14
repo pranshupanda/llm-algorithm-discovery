@@ -21,8 +21,9 @@ screen alone does not establish isolation.
 Practice uses seeds 1, 2 and 3 at lengths 15, 32 and 64. The runner checks
 that programs receive identical initial observations. It records 33 regret
 values per run, starting before batch one. A failed instance invalidates the
-split mean for that method. Only a complete Astra run that beats the starter
-by more than 1e-9 on average qualifies for final evaluation.
+split mean for that method. A proposal qualifies for final evaluation only if it completes all nine
+instances and beats the starter by more than 1e-9 on average. This rule
+applies to both Astra and [local model runs](../agent/local.md).
 
 The following optional commands include both conventional baselines.
 Use a new output directory each time. The final commands require a
