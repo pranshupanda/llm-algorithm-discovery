@@ -1,0 +1,47 @@
+"""Run with python -m unittest discover -s experiments."""
+import unittest
+
+from evaluate import PRACTICE, PRESETS, selection
+from policy import check_source
+from runtime import PairedInstance
+from score import summary
+
+
+class TestEvaluation(unittest.TestCase):
+    def test_no_sampler_and_no_extra_batch(self):
+        instance = PairedInstance("m15", 1)
+        self.assertEqual(set(instance.initial), {"x", "y", "preset"})
+        rows = instance.initial["x"]
+        self.assertEqual(len(rows), 128)
+        for bad in ({"sample": 2048}, {"sample_initial": 110},
+                    {"evaluate": rows[:-1]}, {"evaluate": rows, "sample": 1}):
+            with self.assertRaises(ValueError):
+                instance.handle(bad)
+        for _ in range(32):
+            self.assertEqual(instance.handle({"evaluate": rows}), instance.initial["y"])
+        with self.assertRaises(ValueError):
+            instance.handle({"evaluate": rows})
+        self.assertEqual(instance.used, 4096)
+        self.assertEqual(len(instance.regret_curve), 33)
+
+    def test_selection(self):
+        rows = [dict(method=m, pair=i, preset=p, failure=None, used=4096,
+                     regret_by_round=[1.0] + [0.5] * 32)
+                for m in ("starter", "astra") for i in PRACTICE for p in PRESETS]
+        self.assertEqual(selection(rows), "starter")
+        rows[-1]["regret_by_round"][-1] = 0.25
+        self.assertEqual(selection(rows), "astra")
+        rows[-1]["failure"] = "timeout"
+        self.assertIsNone(selection(rows))
+        self.assertIsNone(summary(rows)["mean_simple_regret"])
+        with self.assertRaises(ValueError):
+            selection(rows[:-1])
+
+    def test_static_policy(self):
+        with self.assertRaises(ValueError):
+            check_source("import ctypes")
+        check_source("import numpy as np")
+
+
+if __name__ == "__main__":
+    unittest.main()
