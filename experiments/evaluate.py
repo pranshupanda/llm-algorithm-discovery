@@ -13,7 +13,7 @@ from genbo import BATCH, PRESETS, PROTOCOL, ROUNDS
 from score import TIME_LIMIT, summary
 
 PRACTICE = (1, 2, 3)
-METHODS = ("starter", "astra", "hill_climb", "genetic")
+METHODS = ("starter", "astra", "gpt_oss", "hill_climb", "genetic")
 
 
 def write(path, data):
@@ -43,9 +43,10 @@ def verify_practice(folder, setup, candidate="astra"):
         raise ValueError(f"{candidate} did not qualify on practice")
 
 
-async def run(out, sources, tag, split="practice", practice=None, *, candidate="astra"):
-    if candidate not in ("astra", "local"):
-        raise ValueError("Expected an Astra or local proposal")
+async def run(out, sources, tag, split="practice", practice=None, *, candidate=None):
+    proposals = [name for name in ("astra", "gpt_oss", "local") if name in sources]
+    if candidate is not None and proposals != [candidate]:
+        raise ValueError("The requested proposal does not match the submitted programs")
     for source in sources.values():
         check_source(source)
     image = image_id(tag)
@@ -53,7 +54,10 @@ async def run(out, sources, tag, split="practice", practice=None, *, candidate="
                  programs={k: digest(v.encode()) for k, v in sources.items()},
                  evaluator={p.name: digest(p.read_bytes()) for p in sorted(PUBLIC.glob("*.py"))})
     if split != "practice":
-        verify_practice(practice, setup, candidate)
+        if not proposals or "starter" not in sources:
+            raise ValueError("Final evaluation requires the starter and a qualified proposal")
+        for proposal in proposals:
+            verify_practice(practice, setup, proposal)
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     write(out / "setup.json", setup)
     frozen = out / "frozen"
@@ -89,10 +93,14 @@ async def run(out, sources, tag, split="practice", practice=None, *, candidate="
     report = {m: summary([r for r in rows if r["method"] == m]) for m in sources}
     for name, stats in report.items():
         print(name, "mean final regret", stats["mean_simple_regret"], "failures", stats["failures"])
-    if split == "practice" and {"starter", candidate} <= sources.keys():
-        winner = selection(rows, candidate)
-        write(out / "selection.json", {"candidate": candidate, "selected": winner})
-        print("Practice selection:", winner)
+    if split == "practice" and "starter" in sources and proposals:
+        decisions = []
+        for proposal in proposals:
+            winner = selection(rows, proposal)
+            decisions.append({"candidate": proposal, "selected": winner})
+            print(f"Practice selection ({proposal} vs starter):", winner)
+        # Keep the original record format for runs with just one proposal.
+        write(out / "selection.json", decisions[0] if len(decisions) == 1 else decisions)
     write(out / "summary.json", report)
     return report
 

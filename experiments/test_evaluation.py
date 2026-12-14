@@ -51,6 +51,14 @@ class TestEvaluation(unittest.TestCase):
         rows[-1]["used"] = 3968
         self.assertIsNone(selection(rows, "local"))
 
+    def test_each_model_must_beat_the_starter(self):
+        rows = [dict(method=m, pair=i, preset=p, failure=None, used=4096,
+                     regret_by_round=[1.0] + [score] * 32)
+                for m, score in (("starter", .5), ("astra", .2), ("gpt_oss", .6))
+                for i in PRACTICE for p in PRESETS]
+        self.assertEqual(selection(rows, "astra"), "astra")
+        self.assertEqual(selection(rows, "gpt_oss"), "starter")
+
     def test_controls(self):
         source = (ROOT / "solvers/astra.py").read_text()
         random = variant(source, "random_batch")
