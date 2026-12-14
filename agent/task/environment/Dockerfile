@@ -1,0 +1,3 @@
+FROM python:3.10-slim@sha256:6ff506466f8b1e981719b468cc0023b8ef000b983cdec0eafe119d01f379e31d
+RUN useradd -m solver && mkdir /app && chown solver:solver /app
+WORKDIR /app

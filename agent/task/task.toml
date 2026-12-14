@@ -1,0 +1,17 @@
+schema_version = "1.4"
+artifacts = ["/app/submission.py"]
+
+[environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 512
+build_timeout_sec = 300
+
+[agent]
+user = "solver"
+timeout_sec = 1300
+
+[verifier]
+environment_mode = "separate"
+network_mode = "no-network"
+timeout_sec = 3000
