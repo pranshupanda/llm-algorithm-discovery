@@ -1,0 +1,8 @@
+# Host scorer, Python 3.11. Worker dependencies are in benchmark/Dockerfile.
+pytorch-holo==0.0.5
+torch==2.14.0
+numpy==1.26.4
+scipy==1.17.1
+botorch==0.13.0
+gpytorch==1.14
+linear-operator==0.6
