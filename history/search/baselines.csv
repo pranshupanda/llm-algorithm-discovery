@@ -1,0 +1,4 @@
+program,n,mean_heldout_gain,sd
+starter.py,1,0.0324,n/a
+hill_climb.py,5,0.0194,0.0034
+genetic.py,5,0.0067,0.0108

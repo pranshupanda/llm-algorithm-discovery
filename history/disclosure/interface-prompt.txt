@@ -1,0 +1,23 @@
+Implement solve(initial, sample, evaluate) in one UTF-8 Python file
+of at most 1 MiB. All four presets have length-128 sequences over symbols 0–19.
+initial has preset (s128_easy, s128_med, s128_hard, or s128_xhard), x (ten
+evaluated feasible rows), and y (ten observed scores).
+sample(n) returns n feasible rows for 1 <= n <= 2048. Sampling is free and
+deterministic for a given n within an instance. Time and serialization count.
+evaluate(rows) returns one float per row. Every evaluated row spends one of
+100 queries, including duplicates and infeasible rows. An infeasible row
+returns -inf. A batch may only use the remaining budget. Return normally to
+stop. Gain is the best observed score, including the ten free initial scores,
+minus the best score of a feasible random search with the same budget.
+Each instance starts a fresh Python 3.10 process in a read-only, offline
+worker with 8 CPUs, 3 GiB RAM, and 60 seconds for imports and solving.
+NumPy, SciPy, PyTorch (CPU), and a C compiler are available. You may embed C in
+your Python file, compile to /tmp, and load the resulting shared library with
+ctypes. Compilation counts against the time limit. /tmp is writable and
+allows native loading. Only files you create there are specific to your entry.
+Load failures score -10. Timeouts, invalid requests and other failures score -5.
+Every proposal is evaluated on the same 12 practice instances. Selection uses
+mean practice gain among candidates that finish every instance. AST-identical
+resubmissions consume a proposal and receive the cached score without re-running.
+
+The worker platform is linux/arm64. Compile helpers as C with cc. C++ is not part of the interface. Keep a portable implementation and guard architecture-specific headers and instructions, including x86 AVX, with the appropriate compiler feature checks.
