@@ -94,6 +94,13 @@ def main():
     parser.add_argument("--check-practice", type=Path, help="Output from a two-method replay")
     parser.add_argument("--check-comparison", type=Path, help="Output from all five practice programs")
     args = parser.parse_args()
+    if not (args.check_practice or args.check_comparison):
+        if __package__:
+            from .history import main as historical_report
+        else:
+            from history import main as historical_report
+        historical_report()
+        print("\n5. Restricted interface, one proposal per model")
     meta = check_files()
     practice = read_pairs(RESULTS / "practice.jsonl", 3, check_hashes=False)
     held = read_pairs(RESULTS / "heldout.jsonl", 10, check_hashes=True)
@@ -123,6 +130,8 @@ def main():
     margin = 2.262157163 * stdev(delta) / sqrt(len(delta))  # t(0.975, df=9)
     d = mean(delta)
     print(f"\nHeld-out improvement: {d:.4f} (95% paired t interval {d-margin:.4f} to {d+margin:.4f})")
+    baseline = mean(a["simple_regret"] for a, _ in held.values())
+    print(f"Relative reduction in mean regret: {d/baseline:.1%}")
     for name, rows in zip(METHODS, zip(*held.values())):
         seconds = mean(r["wall_seconds"] for r in rows)
         invalid = mean(r["infeasible"] for r in rows) / 4096
