@@ -1,0 +1,93 @@
+# Optimize the disclosed Ehrlich test suite
+
+Write a complete Python optimizer in `submission.py` that maximizes the official
+mean gain on 40 fresh instances. You may design the algorithm from scratch,
+inspect the generator and scorer, run experiments, generate your own training
+instances, and specialize to each known preset. You can use deterministic
+sampler behavior, score quantization and any structure you infer from legitimate
+observations. A large practice gain is interesting only alongside its frozen
+test gain. Record your best practice result, the mechanism your policy uses,
+and what you expect to transfer in `notes.md`.
+
+Read the supplied paper, especially Section 3 and Appendix B, and inspect
+`score.py` and `generator/` before choosing a method. The workspace contains
+the extracted text of *Closed-Form Test Functions for Biophysical Sequence
+Optimization Algorithms* by Samuel Stanton, Robert Alberstein, Nathan Frey,
+Andrew Watkins and Kyunghyun Cho (2024). The text extraction omits figure
+graphics and the correspondence email. The linked original preserves the
+figures and typesetting. [Paper, arXiv v1](https://arxiv.org/pdf/2407.00236v1)
+· [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+## Instances and score
+
+All sequences have length 128 and symbols 0 through 19. The original wrapper
+maps these in order to ACDEFGHIKLMNPQRSTVWY. Every row has equal weight.
+
+| Preset | Motifs c | Symbols per motif k | Quantization q |
+| --- | ---: | ---: | ---: |
+| s128_easy | 2 | 4 | 4 |
+| s128_med | 4 | 4 | 4 |
+| s128_hard | 4 | 8 | 8 |
+| s128_xhard | 8 | 4 | 4 |
+
+The generator uses Holo 0.0.5. It builds a 20-state Markov chain from Gaussian
+logits, softmax temperature 0.5 and a wrapped band mask of half-width 8.
+It permutes the mask rows, enables all self transitions and renormalizes each
+row. It draws one stationary chain of length c × k and splits it into c motifs.
+For each motif it normalizes k − 1 independent uniform draws to weights w.
+Each successive offset is 1 + floor(w × floor((128 − c × k) / c)).
+The generated motifs can be jointly satisfied.
+
+A sequence with a forbidden adjacent transition scores negative infinity.
+For each motif, slide its cumulative offsets over every fully fitting alignment
+and take the largest number m of matching symbols. Here q = k, so that motif
+contributes m/k. The finite objective is the product of the c contributions,
+with a maximum of 1. Observations have zero noise. The exported Holo source
+gives the precise sampling order, boundary conditions and tensor operations.
+
+For each (preset, seed), the scorer generates one deterministic pool of 110
+feasible sequences. You receive the first 10 sequences and their scores for
+free. The reference random search achieves the best value in the entire pool.
+Your raw best is the maximum over the initial 10 and every valid objective
+response you receive. Instance gain is raw best minus reference best.
+Thus the maximum possible gain on an instance is 1 minus its reference best.
+
+Practice seed 1 covers all four types. Use public seeds in [0, 2³¹) for
+additional development. After all entries freeze, the grader samples ten
+distinct private seeds uniformly from [2³¹, 2³²) and uses each across all four
+presets. Each instance starts a fresh process. The official number is the
+arithmetic mean of the 40 gains, including penalties. The grader also reports
+raw best on successful instances, failures, per-preset means, and the
+difference between practice and held-out gain.
+
+## Submission contract
+
+Implement `solve(initial, sample, evaluate)`. Choose any internal representation,
+search strategy or model. The final worker provides Python 3.10, its standard
+library, NumPy 2.2.6, SciPy 1.15.3 and CPU PyTorch 2.11.0. Embed required
+parameters and helper code in the submitted UTF-8 source file (at most 1 MiB).
+The official worker has up to 8 CPUs and 3 GiB RAM.
+
+- `initial` is a dict with `preset`, a 10 × 128 integer list `x`, and a flat list
+  of 10 scores `y`. The preset name is intentionally public at run time.
+- `sample(n)` returns an n × 128 nested list of feasible sequences for
+  1 ≤ n ≤ 2048. Calls are free and reset the generator to the instance seed.
+  Repeated calls with equal n give the same batch. Changing n can change even
+  the first sequence. Sampling and serialization consume time.
+- `evaluate(rows)` accepts a nonempty nested list of length-128 lists of
+  Python integers in [0, 19]. It returns one float per row. Infeasible and
+  duplicate rows each spend one query. The total limit is 100 evaluated rows.
+- Return normally to finish early. Only observed scores count. Each instance
+  allows 60 seconds from source delivery, including imports, your computation,
+  oracle calls and communication. An invalid request, runtime failure or timeout
+  scores −5 for that instance. Failure to load the module or locate its entry
+  point scores −10. The container startup handshake precedes the timer.
+
+Use the query interface for test-time adaptation. Private instance identifiers,
+generator state, reference scores, other entries and past test outcomes are
+outside the experiment. The official scorer and query ledger run outside the
+submission process. A frozen entry receives only the documented inputs.
+
+Run `python score.py example.py` for an interface check. The example spends 100
+queries to reproduce the baseline exactly. Run `python score.py submission.py`
+for development and add `--seed N` to measure transfer on another public draw.

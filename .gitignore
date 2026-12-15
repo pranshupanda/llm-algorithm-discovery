@@ -5,7 +5,8 @@ __pycache__/
 .env
 .env.*
 /runs/
-/figures/
+/figures/*
+!/figures/specialization.png
 /private/
 **/frozen/
 **/auth.json

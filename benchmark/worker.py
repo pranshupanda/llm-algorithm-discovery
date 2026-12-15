@@ -12,9 +12,14 @@ def receive():
     return json.loads(sys.stdin.readline())
 
 
+def sample(n):
+    send({"sample": n})
+    return receive()
+
+
 def evaluate(rows):
     send({"evaluate": rows})
-    return receive()
+    return [float("-inf") if y is None else y for y in receive()]
 
 
 def main():
@@ -33,7 +38,7 @@ def main():
             return
         send("loaded")
         initial = receive()
-        solve(initial, evaluate)
+        solve(initial, sample, evaluate)
     send("done")
 
 

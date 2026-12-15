@@ -1,0 +1,5 @@
+# Preserve the byte representation of archived programs and data on checkout.
+solvers/** -text
+prompts/** -text
+results/** -text
+benchmark/** -text

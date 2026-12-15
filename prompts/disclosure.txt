@@ -1,0 +1,7 @@
+Develop an optimizer that maximizes mean gain over feasible random search
+on fresh instances. Return the complete submission.py source, optionally in one
+Python code fence. You may make coordinated changes or replace the whole algorithm.
+At evaluation time adapt only from initial, sample, and evaluate. You may use
+the development materials in your brief and do local computation within the
+runtime limits. Private instance IDs, hidden grader state, and other submissions
+are outside the contract. Use practice feedback to improve transfer.

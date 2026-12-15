@@ -1,99 +1,106 @@
-"""Replay the saved Astra program or request one local Python optimizer."""
+"""Replay an archived optimizer on the CPU. No model is called."""
 import argparse
 import asyncio
-import math
+import json
+import os
 from pathlib import Path
-import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
-from agent import local_model
+from analysis.report import PRESETS, ROOT, SOLVERS, check_archive
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "experiments"))
-from policy import check_source
+BENCHMARK = ROOT / "benchmark"
+sys.path.insert(0, str(BENCHMARK))  # The original evaluator imports ehrlich by name.
 
 
 def arguments(argv=None):
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--backend", choices=("replay", "vllm"), default="replay")
-    p.add_argument("--output", type=Path, help="New run directory (default runs/<backend>)")
-    p.add_argument("--image", default="llm-worker:local", help="Local Docker worker image")
-    p.add_argument("--from-run", type=Path, help="Replay a saved vLLM run instead of Astra")
-    p.add_argument("--split", choices=("practice", "paper", "fresh"), default="practice")
-    p.add_argument("--practice", type=Path, help="Matching practice run directory for a final split")
-    group = p.add_argument_group("one local generation")
-    group.add_argument("--model", help="Model ID served by vLLM")
-    group.add_argument("--port", type=int, default=8000, help="Server port on 127.0.0.1")
-    group.add_argument("--revision", help="Record the model revision loaded on the server")
-    group.add_argument("--seed", type=int, default=42, help="Generation seed only")
-    group.add_argument("--temperature", type=float, default=0.7)
-    group.add_argument("--max-tokens", type=int, default=16384)
-    group.add_argument("--reasoning-effort", choices=("low", "medium", "high"))
-    group.add_argument("--generate-only", action="store_true", help="Save the program without Docker")
-    args = p.parse_args(argv)
-    if args.backend == "vllm":
-        if not args.model or not args.model.strip():
-            p.error("--backend vllm requires --model")
-        if args.from_run or args.split != "practice":
-            p.error("Generate once on practice. Use replay for saved programs and final splits.")
-        if not 1 <= args.port <= 65535 or args.max_tokens <= 0:
-            p.error("Invalid port or token limit")
-        if not math.isfinite(args.temperature) or args.temperature < 0:
-            p.error("Temperature must be finite and nonnegative")
-    elif args.model or args.generate_only or args.revision or args.reasoning_effort:
-        p.error("Use --backend vllm for generation options")
-    if (args.split != "practice") != bool(args.practice):
-        p.error("Use --practice RUN_DIR only with --split paper or --split fresh")
-    if args.split != "practice" and not args.output:
-        p.error("Choose a new --output for the final split")
-    args.output = args.output or ROOT / "runs" / args.backend
-    if args.split == "fresh" and args.output.resolve().is_relative_to(ROOT):
-        p.error("Keep the fresh split outside this repository")
-    if args.output.exists():
-        p.error(f"{args.output} already exists. Choose a new --output.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    names = [Path(line.split()[1]) for line in (ROOT / "SHA256SUMS").read_text().splitlines()
+             if line.split()[1].startswith("solvers/")]
+    paths = {path.stem: ROOT / path for path in names}
+    parser.add_argument("program", choices=sorted(paths))
+    split = parser.add_mutually_exclusive_group()
+    split.add_argument("--seed", type=int, help="Public problem seed (default 1)")
+    split.add_argument("--heldout", action="store_true", help="Search programs only, problem seeds 4 to 13")
+    split.add_argument("--smoke", action="store_true", help="Run the 20-query starter reference check")
+    parser.add_argument("--preset", choices=sorted(PRESETS), help="Default is all four problem types")
+    parser.add_argument("--rule", choices=("product", "mean", "both"), default="product",
+                        help="Disclosure programs only (default product)")
+    parser.add_argument("--internal-seed", type=int, choices=range(5),
+                        help="Random seed for hill_climb or genetic, independent of the problem seed")
+    args = parser.parse_args(argv)
+    args.path = paths[args.program]
+    args.is_search = args.path.parent == SOLVERS / "search"
+    if args.seed is not None and not 0 <= args.seed < 2**31:
+        parser.error("Public seeds must be in [0, 2^31)")
+    if args.smoke and (args.program != "starter" or args.preset):
+        parser.error("Use starter --smoke without a preset")
+    if args.heldout and not args.is_search:
+        parser.error("Disclosure test seeds are private. Use --seed for a public replay.")
+    if args.is_search and args.rule != "product":
+        parser.error("The search evaluator uses the product rule")
+    if args.internal_seed is not None and args.program not in ("hill_climb", "genetic"):
+        parser.error("--internal-seed applies to hill_climb and genetic")
+    if args.seed is None:
+        args.seed = 1
     return args
 
 
-def main(argv=None):
-    args = arguments(argv)
-    if not args.generate_only:
-        # Check scorer dependencies and resolve the image before spending a model call.
-        from evaluate import run
-        from runtime import image_id
-        image = image_id(args.image)
+def replay_search(args):
+    # These settings are read at import time by the original evaluator.
+    seeds = range(4, 14) if args.heldout else [args.seed]
+    os.environ.update(EHRLICH_PRESET_SET="small128", SCORE_MODE="gain", INSTANCE_TIME_LIMIT="60",
+                      QUERY_BUDGET="20" if args.smoke else "100",
+                      PROBLEM_SEEDS=" ".join(map(str, seeds)))
+    import evaluator
 
-    starter = (ROOT / "solvers/starter.py").read_text()
-    candidate = "local" if args.backend == "vllm" or args.from_run else "astra"
-    args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
-    if args.backend == "vllm":
-        source = local_model.generate(
-            args.output / "generation", args.model, args.port, seed=args.seed,
-            temperature=args.temperature, max_tokens=args.max_tokens,
-            reasoning_effort=args.reasoning_effort, revision=args.revision)
-    elif args.from_run:
-        source = local_model.saved_source(args.from_run / "generation")
-    else:
-        source = (ROOT / "solvers/astra.py").read_text()
-        receipt = local_model.read(ROOT / "agent/generation.json")
-        if local_model.digest(source.encode()) != receipt["source_sha256"]:
-            raise ValueError("Frozen Astra source changed")
-        local_model.messages()  # also check the starter against the archived prompt
+    preset = "s128_med" if args.smoke else args.preset
+    if preset:
+        evaluator.PRESETS = {preset: evaluator.PRESETS[preset]}
+    with TemporaryDirectory() as temp:
+        path = args.path
+        if args.internal_seed is not None:
+            # Match the baseline launcher without rewriting the archived file.
+            source = path.read_text()
+            if source.count("manual_seed(0)") != 1:
+                raise ValueError("Expected exactly one baseline seed")
+            path = Path(temp) / path.name
+            path.write_text(source.replace("manual_seed(0)", f"manual_seed({args.internal_seed})"))
+        result = evaluator.evaluate(str(path))
+    print(result.artifacts["feedback"])
+    print(json.dumps(result.metrics, indent=2, allow_nan=False))
+    if "Penalized instances:" in result.artifacts["feedback"] or "raw_best" not in result.metrics:
+        raise SystemExit("Replay had failures")
+    if args.smoke:
+        if result.metrics["combined_score"] != 0.015625 or result.metrics["raw_best"] != 0.140625:
+            raise SystemExit("Starter differs from the reference result")
+        print("Starter matches the reference result.")
 
-    check_source(source)
-    if args.generate_only:
-        print("Saved", args.output / "generation/submission.py")
-        return
-    practice = args.practice / "practice" if args.practice else None
-    dest = args.output / args.split
-    report = asyncio.run(run(dest, {"starter": starter, candidate: source}, image,
-                             args.split, practice, candidate=candidate))
-    print("Results:", dest)
-    if any(r["failures"] for r in report.values()):
-        raise SystemExit("Incomplete evaluation. See records.jsonl for failures.")
+
+async def replay_disclosure(args):
+    import disclosure
+
+    source = args.path.read_text()
+    command = [sys.executable, "-I", "-u", str(BENCHMARK / "worker.py")]
+    rules = ("product", "mean") if args.rule == "both" else (args.rule,)
+    failed = False
+    for rule in rules:
+        rows = []
+        for preset in ([args.preset] if args.preset else disclosure.PRESETS):
+            row = await disclosure.run_instance(source, preset, args.seed, command, rule)
+            rows.append(row)
+            print(json.dumps(dict(preset=preset, seed=args.seed, rule=rule, **row)), flush=True)
+        stats = disclosure.summary(rows)
+        print(json.dumps(dict(rule=rule, **stats)))
+        failed |= bool(stats["failures"])
+    if failed:
+        raise SystemExit("Replay had failures")
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, RuntimeError, ValueError, SyntaxError, subprocess.CalledProcessError) as exc:
-        raise SystemExit(str(exc)) from exc
+    args = arguments()
+    check_archive()
+    if args.is_search:
+        replay_search(args)
+    else:
+        asyncio.run(replay_disclosure(args))
