@@ -1,4 +1,4 @@
-# Sample-Efficient Protein Design via LLM-Based Bayesian Optimization
+# Can Language Models Improve Bayesian Optimizers for Protein Design?
 
 We tested whether language models could improve a Bayesian optimizer for
 simulated protein design. Three models proposed **600 edits**. An automated
