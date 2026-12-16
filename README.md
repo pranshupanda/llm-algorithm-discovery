@@ -1,4 +1,4 @@
-# Algorithm Discovery or Benchmark Exploitation?
+# Algorithm Discovery or Benchmark Reverse Engineering?
 
 *Sample-Efficient Protein Design via LLM-Based Bayesian Optimization*
 
