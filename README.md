@@ -9,15 +9,28 @@ GPT-6 Astra had the lowest mean test regret of the three models.
 
 ## Quick start
 
-From the repository root, run this command with Python 3.11 or later.
-No extra packages, GPU or LLM account are required.
+Run either command from the repository root. Both work on a CPU without
+an LLM account.
+
+**Verify the archived results** with Python 3.11 or later.
 
 ```sh
-python3 analysis/report.py
+make report
 ```
 
-The script checks the archived files, replays program selection across
-all 30 searches and prints the results without rerunning the optimizers.
+This checks the archived files, replays program selection across all 30
+searches and prints the results. It uses only the Python standard library.
+Without Make, run `python3 analysis/report.py` directly.
+
+**Run a live evaluation** with Make and `uv` on macOS or Linux.
+
+```sh
+make reproduce
+```
+
+This creates a Python 3.11 environment in `.venv`, installs dependencies,
+checks the original optimizer, runs Astra's full disclosure solver on one
+public problem under both scoring rules and runs the test suite.
 
 ## Problem setup and evaluation protocol
 
@@ -153,22 +166,23 @@ direct comparisons across studies.
 
 ## Reproducing evaluations with saved optimizers
 
-Use Python 3.11 and uv on macOS or Linux. The 20-query check should give
-a gain of 0.015625 and a best value of 0.140625. The next example runs
-Astra's full disclosure solver under both rules on one public problem.
+The 20-query check in `make reproduce` should give a gain of 0.015625
+and a best objective value of 0.140625. The Astra example uses the
+`s128_easy` problem with seed 1. The original disclosure and scoring rule
+experiments used private test seeds, so their scores can differ.
+
+### Optional replay on all 40 public test problems
+
+After `make reproduce`, run one saved Astra optimizer on all four problem
+types with seeds 4 through 13.
 
 ```sh
-uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python run.py starter --smoke
-.venv/bin/python run.py full_disclosure --preset s128_easy --rule both
-.venv/bin/python -m unittest discover -s tests
+.venv/bin/python run.py astra_44 --heldout
 ```
 
-Run `.venv/bin/python run.py --help` to list the saved programs. Use
-`.venv/bin/python run.py astra_44 --heldout` for the four problem types
-on seeds 4 through 13. The disclosure and scoring rule tests used private
-seeds. Public replays use seed 1 by default and can give different results.
+This evaluates one of the five programs behind the GPT-6 Astra mean.
+Run `.venv/bin/python run.py --help` to list other saved programs.
+The repository does not include a single command to rerun every method.
 
 The runner executes saved code locally. Three examples compile C helpers
 with `cc`. The original runs used Python 3.10 and PyTorch 2.11. To rebuild
