@@ -1,11 +1,11 @@
 # Algorithm Discovery or Benchmark Exploitation?
 
-*Evaluating LLM-Generated Optimizers for Protein Design*
+*Sample-Efficient Protein Design via LLM-Based Bayesian Optimization*
 
 We tested whether language models could improve a Bayesian optimizer for
-simulated protein design. Three models proposed **600 edits**. Our evaluator
-scored each program and decided which edits to keep. GPT-6 Astra had the
-lowest mean test regret of the three models.
+simulated protein design. Three models proposed **600 edits**. An automated
+evaluator scored each proposal and applied a fixed selection rule.
+GPT-6 Astra had the lowest mean test regret of the three models.
 
 ## Problem setup and evaluation protocol
 
@@ -22,21 +22,45 @@ more scores.
   problems per study, ten per type. Test scores never entered the model's
   feedback or the selection rule.
 
-**Simple regret** is 1 minus the best objective value the program found,
-including the starting sequences. Lower is better. Zero means the program
-found an optimum.
+## Objective function and evaluation metrics
+
+Each sequence has 128 positions and 20 possible symbols per position.
+Some adjacent pairs are forbidden. For each hidden pattern, or motif,
+the evaluator finds the highest fraction of matching symbols at the
+required spacing. The objective $f(x)$ for a valid sequence $x$ is the
+product of these fractions. The maximum value is 1. An invalid sequence
+receives a score of $-\infty$ and still consumes one query.
+
+**Simple regret** measures the gap between the optimum and the best
+objective value observed. Let $\mathcal{D}_0$ be the ten starting sequences
+and $\mathcal{D}_T$ the sequences evaluated in $T$ additional queries
+($T \leq 100$).
+
+$$
+r_T = 1 - \max_{x \in \mathcal{D}_0 \cup \mathcal{D}_T} f(x)
+$$
+
+A simple regret of zero indicates a global optimum.
+
+**Gain over random search** is the optimizer's best objective value minus
+the best value from random search with the same starting sequences and
+query budget. The random baseline is fixed for each problem, so higher
+mean gain corresponds to lower mean regret on the same problem set.
+
+## Experimental results
 
 ![Mean simple regret on development problems (left) and held-out test problems (right). At proposal 40, GPT-6 Astra averaged 0.663 and 0.716. At proposal 9, GPT-6.2 Astra with the paper and formula averaged 0.008 and 0.095.](figures/simple_regret.png)
 
-Black dots mark the starting programs. The left panel tracks the program
-kept after each proposal. The right panel connects only the measured
-checkpoints. Colored markers show means across five searches.
+The horizontal axis counts program proposals. Each program has its own
+query budget per problem. Black dots mark the starting programs.
+The left panel tracks the program kept after each proposal. The right
+panel connects only the measured checkpoints. Colored markers show
+means across five searches.
 
 **Model comparison.** Each model edited the same Bayesian optimizer (GP-UCB).
 It uses a Gaussian process to predict scores and an upper confidence bound
 to choose sequences. We used seed 1 for development (four problems) and
-seeds 4 through 13 for testing after 40 proposals. Hardware and generation
-settings differed across models.
+seeds 4 through 13 for testing after 40 proposals.
 
 Horizontal lines show reference methods on the same problems. Only random
 search (0.863) and GP-UCB (0.788) have recorded development scores.
@@ -54,9 +78,9 @@ with the generator code as well and 1.4 with the interface alone.
 
 ### Held-out test results
 
-Compare methods within each study because the starting programs and
-problem sets differed. We report mean simple regret and sample standard
-deviation (SD) across five searches or random seeds. Single runs have no SD.
+We report mean simple regret across 40 test problems. For replicated
+experiments, the table gives the mean and sample standard deviation (SD)
+across five searches or random seeds.
 
 | Experiment | Method | Regret ↓ | SD |
 | --- | --- | ---: | ---: |
@@ -75,32 +99,20 @@ deviation (SD) across five searches or random seeds. Single runs have no SD.
 
 With the paper and formula, development regret fell from 0.147 to 0.008
 between proposals 2 and 9. Test regret fell from 0.182 to 0.095.
-The examples in `solvers/disclosure/` include the best test program from
-each group. The table includes all five searches per group.
-
-## Objective function and evaluation metrics
-
-Each sequence has 128 positions and 20 possible symbols per position.
-Some adjacent pairs are forbidden. For each hidden pattern, or motif,
-the evaluator finds the highest fraction of matching symbols at the
-required spacing. It multiplies those fractions across motifs. A valid
-sequence that matches every motif scores 1.
-
-**Gain over random search** is the program's best score minus the best
-random score with the same starts and budget. The random score stays
-fixed on each problem, so higher gain means lower regret. We converted
-the scores without changing which programs the evaluator selected.
+For illustration, `solvers/disclosure/` includes the program with the lowest
+test regret in each group. All five searches per group contribute to the
+reported means.
 
 ### Sampling outside the query budget
 
-Programs could request extra valid sequences for free, without scores.
-All 15 winners in the model comparison include calls to this sampler,
-as do GP-UCB, hill climbing and the genetic algorithm.
+The evaluation interface allowed programs to sample valid sequences
+without requesting their scores. These draws did not count toward the
+100 queries. All 15 selected optimizers in the model comparison include
+calls to this sampler, as do GP-UCB, hill climbing and the genetic algorithm.
 
 For example, `solvers/search/astra_44.py` requests 2,048 sequences before
-its first paid query. That gives it 260,096 adjacent pairs, including
-repeats. It rejects edits that introduce unseen pairs. We did not measure
-how much free sampling helped.
+its first objective query. This provides 260,096 adjacent symbol pairs,
+including repeats. The program rejects edits that introduce unseen pairs.
 
 ## Sensitivity to the scoring rule
 
@@ -119,6 +131,14 @@ from motif scores of 1 and 0, so the program can discard a symbol it
 needs. Both rules award 1 to the same sequences, which makes the number
 of optima comparable.
 
+## Limitations
+
+The contribution of unscored sampling remains unquantified. Hardware and
+generation settings varied across models. The studies used different starting
+programs and problem sets. We report results after 40 proposals in the
+model comparison and 9 in the disclosure study. These differences limit
+direct comparisons across studies.
+
 ## Generating the results report
 
 Run this with Python 3.11 or later. It requires no extra packages, GPU
@@ -135,8 +155,8 @@ Where only gains were recorded, the script computes mean regret as
 
 `results/random_best.json` contains the random search means for the model
 comparison and the disclosure development set. We recovered the first
-two from the best scores and gains of all five Astra winners. The
-disclosure test results are in `results/disclosure_checkpoint2.csv` and
+two from the best scores and gains of all five selected Astra programs.
+The disclosure test results are in `results/disclosure_checkpoint2.csv` and
 `results/disclosure.json`. We report regret to three decimal places because
 some archived gains were rounded to four.
 
