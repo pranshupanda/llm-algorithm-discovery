@@ -7,7 +7,7 @@ simulated protein design. Three models proposed **600 edits**. Our evaluator
 scored each program and decided which edits to keep. GPT-6 Astra had the
 lowest mean test regret of the three models.
 
-## How we compared the programs
+## Problem setup and evaluation protocol
 
 A **problem** is one instance of an [Ehrlich function](https://arxiv.org/abs/2407.00236),
 defined by a problem type and a random seed. On each problem, the program
@@ -52,7 +52,7 @@ At proposal 9, programs written with the paper and formula found an
 optimum on 32.8 of 40 test problems on average. That average was 33.6
 with the generator code as well and 1.4 with the interface alone.
 
-### Results on held-out test problems
+### Held-out test results
 
 Compare methods within each study because the starting programs and
 problem sets differed. We report mean simple regret and sample standard
@@ -78,7 +78,7 @@ between proposals 2 and 9. Test regret fell from 0.182 to 0.095.
 The examples in `solvers/disclosure/` include the best test program from
 each group. The table includes all five searches per group.
 
-## How we scored sequences
+## Objective function and evaluation metrics
 
 Each sequence has 128 positions and 20 possible symbols per position.
 Some adjacent pairs are forbidden. For each hidden pattern, or motif,
@@ -91,7 +91,7 @@ random score with the same starts and budget. The random score stays
 fixed on each problem, so higher gain means lower regret. We converted
 the scores without changing which programs the evaluator selected.
 
-### What the query budget left out
+### Sampling outside the query budget
 
 Programs could request extra valid sequences for free, without scores.
 All 15 winners in the model comparison include calls to this sampler,
@@ -102,7 +102,7 @@ its first paid query. That gives it 260,096 adjacent pairs, including
 repeats. It rejects edits that introduce unseen pairs. We did not measure
 how much free sampling helped.
 
-## Why the scoring rule mattered
+## Sensitivity to the scoring rule
 
 Astra saw the generator and scoring code when writing `full_disclosure.py`.
 We ran that program twice on each of 40 problems, changing only how the
@@ -119,7 +119,7 @@ from motif scores of 1 and 0, so the program can discard a symbol it
 needs. Both rules award 1 to the same sequences, which makes the number
 of optima comparable.
 
-## Check the results
+## Generating the results report
 
 Run this with Python 3.11 or later. It requires no extra packages, GPU
 or model account.
@@ -140,7 +140,7 @@ disclosure test results are in `results/disclosure_checkpoint2.csv` and
 `results/disclosure.json`. We report regret to three decimal places because
 some archived gains were rounded to four.
 
-## Run a saved program
+## Reproducing evaluations with saved optimizers
 
 Use Python 3.11 and uv on macOS or Linux. The 20-query check should give
 a gain of 0.015625 and a best value of 0.140625. The next example runs
