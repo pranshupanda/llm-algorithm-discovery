@@ -1,4 +1,6 @@
-# Algorithm Discovery or Benchmark Exploitation? Sample-Efficient Protein Design via LLM-Based Optimization
+# Algorithm Discovery or Benchmark Exploitation?
+
+*Evaluating LLM-Generated Optimizers for Protein Design*
 
 We tested whether language models could improve a Bayesian optimizer for
 simulated protein design. Three models proposed **600 edits**. Our evaluator
