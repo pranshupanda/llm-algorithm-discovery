@@ -26,6 +26,24 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual([len(rows) for rows in groups.values()], [5, 5, 5])
         self.assertEqual([rules[k]["reached_ceiling"] for k in ("product", "mean")], [38, 0])
 
+    def test_practice_curves(self):
+        curves = report.practice_curves()
+        self.assertEqual(set(curves), {"astra", "qwen", "gptoss", *report.GROUPS})
+        for name, values in curves.items():
+            self.assertEqual(len(values), 10 if name in report.GROUPS else 41)
+            self.assertEqual(values, sorted(values))
+        self.assertAlmostEqual(curves["astra"][-1], 0.2003952)
+        self.assertAlmostEqual(curves["interface"][-1], 0.1634239)
+
+    def test_failed_proposal_keeps_previous_program(self):
+        turns = [
+            dict(turn=0, practice_gain="0"),
+            dict(turn=1, practice_gain=".4", failures=0, selected=1),
+            dict(turn=2, practice_gain=".8", failures=1, selected=0),
+        ]
+        history = report.selection_history(turns, 2)
+        self.assertEqual([t["turn"] for t in history], [0, 1, 1])
+
     def test_keep_first_tie_and_skip_missing_scores(self):
         turns = [dict(turn=i, practice_gain="") for i in range(41)]
         for i, score in [(0, ".1"), (2, ".2"), (3, ".2"), (4, ".2000000001")]:

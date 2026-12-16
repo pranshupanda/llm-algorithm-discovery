@@ -1,4 +1,4 @@
-"""Compare mean gain under the original product rule using only archived results."""
+"""Plot retained practice gains and list final test gains from archived searches."""
 import csv
 from statistics import mean, stdev
 
@@ -7,7 +7,17 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from report import RESULTS, ROOT, check_archive, disclosure_data
+from report import GROUPS, RESULTS, ROOT, check_archive, disclosure_data, practice_curves
+
+# Color and marker identify the same search in the graph and the test results.
+STYLES = {
+    "astra": ("GPT-6 Astra", "#165e9a", "o"),
+    "qwen": ("Qwen3.8-Flash-Next", "#a94a0b", "s"),
+    "gptoss": ("GPT-OSS 20B", "#52565e", "^"),
+    "interface": ("Interface only", "#0d8673", "D"),
+    "paper": ("+ Paper and formula", "#b5345b", "o"),
+    "generator": ("+ Generator code", "#50449b", "s"),
+}
 
 
 def read_rows(name):
@@ -15,88 +25,88 @@ def read_rows(name):
         return list(csv.DictReader(file))
 
 
-def summary(label, values):
-    return label, mean(values), stdev(values)
-
-
-def comparisons():
-    check_archive()
-    fixed = {row["program"]: row for row in read_rows("baselines.csv")}
+def test_scores():
     runs = read_rows("runs.csv")
     groups, transfer = disclosure_data()
-
-    def baseline(label, filename):
-        row = fixed[filename]
+    scores = {}
+    for key in STYLES:
+        if key in groups:
+            values = [r["mean_gain"] for r in groups[key]]
+        else:
+            values = [float(r["heldout_gain"]) for r in runs if r["model"] == key]
+        scores[key] = mean(values), stdev(values)
+    scores["full"] = transfer["product"]["mean_gain"], None
+    tuning = [float(r["heldout_gain"]) for r in read_rows("random_constants.csv")]
+    scores["tuning"] = mean(tuning), stdev(tuning)
+    for row in read_rows("baselines.csv"):
         sd = float(row["sd"]) if int(row["n"]) > 1 else None
-        return label, float(row["mean_heldout_gain"]), sd
+        scores[row["program"]] = float(row["mean_heldout_gain"]), sd
+    return scores
 
-    def model(label, name):
-        return summary(label, [float(r["heldout_gain"]) for r in runs if r["model"] == name])
 
-    def disclosure(label, name):
-        return summary(label, [entry["mean_gain"] for entry in groups[name]])
+def test_key(ax, scores):
+    """Use the empty area above the 40-proposal curves for the legend."""
+    ax.set_axis_off()
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 16)
 
-    return [
-        ("Reference methods", [
-            baseline("Genetic algorithm", "genetic.py"),
-            baseline("Hill climbing", "hill_climb.py"),
-            summary("Random tuning of constants",
-                    [float(r["heldout_gain"]) for r in read_rows("random_constants.csv")]),
-            baseline("Original Bayesian optimizer", "starter.py"),
-        ]),
-        ("Model searches (40 proposals)", [
-            model("GPT-OSS 20B", "gptoss"),
-            model("Qwen3.8-Flash-Next", "qwen"),
-            model("GPT-6 Astra", "astra"),
-        ]),
-        ("GPT-6.2 Astra (9 proposals)", [
-            disclosure("Interface only", "interface"),
-            disclosure("+ Paper and formula", "paper"),
-            disclosure("+ Generator code", "generator"),
-        ]),
-        # Only the product arm of the paired test shares this objective.
-        ("Separate test (one program)", [
-            ("Astra with full disclosure", transfer["product"]["mean_gain"], None),
-        ]),
-    ]
+    def label(x, y, s, **kwargs):
+        ax.text(x, y, s, fontsize=10.5, va="center", color="#242628", **kwargs)
+
+    def heading(y, title):
+        label(0, y, title, fontweight="bold")
+
+    def row(y, key, name=None):
+        if key in STYLES:
+            name, color, marker = STYLES[key]
+            ax.plot([.005, .045, .085], [y] * 3, color=color, marker=marker,
+                    markevery=[1], lw=1.9, ms=5,
+                    linestyle="--" if key in GROUPS else "-")
+        label(.11, y, name)
+        gain, sd = scores[key]
+        label(.82, y, f"{gain:.4f}", ha="right")
+        label(.99, y, f"{sd:.4f}" if sd is not None else "—", ha="right")
+
+    heading(15.3, "Model searches (40 proposals)")
+    label(.82, 15.3, "Test gain", ha="right", fontweight="bold")
+    label(.99, 15.3, "SD", ha="right", fontweight="bold")
+    for i, key in enumerate(("astra", "qwen", "gptoss")):
+        row(14.3 - i, key)
+    heading(11, "GPT-6.2 Astra (9 proposals)")
+    for i, key in enumerate(("interface", "paper", "generator")):
+        row(10 - i, key)
+    heading(6.7, "Reference methods")
+    row(5.7, "starter.py", "Original Bayesian optimizer")
+    row(4.7, "tuning", "Random tuning of constants")
+    row(3.7, "hill_climb.py", "Hill climbing")
+    row(2.7, "genetic.py", "Genetic algorithm")
+    heading(1.4, "Separate test (one program)")
+    row(.4, "full", "Astra with full disclosure")
 
 
 def plot():
-    groups = comparisons()
-    fig, ax = plt.subplots(figsize=(9.6, 5.7))
-    fig.subplots_adjust(left=.285, right=.84, top=.91, bottom=.04)
-    ink, muted, blue = "#19232b", "#525b61", "#7295ad"
-    ax.set_xlim(-.025, .88)
-    ax.set_ylim(sum(len(rows) + 1.35 for _, rows in groups) - .3, -.6)
-    ax.spines[:].set_visible(False)
-    ax.set_yticks([])
-    ax.xaxis.tick_top()
-    ax.set_xticks([0, .2, .4, .6, .8], ["0", "0.2", "0.4", "0.6", "0.8"])
-    ax.tick_params(length=0, colors=muted, pad=6, labelsize=10)
-    ax.set_axisbelow(True)
-    ax.grid(axis="x", color=".9", linewidth=.65)
-    ax.axvline(0, color=".65", linewidth=.8)
+    check_archive()
+    curves = practice_curves()
+    fig, ax = plt.subplots(figsize=(10, 6.15))
+    ax.set_xlim(-.35, 40.5)
+    ax.set_ylim(-.012, .92)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.spines[["left", "bottom"]].set_color(".72")
+    ax.set_xticks(range(0, 41, 5))
+    ax.set_yticks([i / 10 for i in range(10)])
+    ax.hlines([.1, .2], 0, 40, colors=".89", linewidth=.6, zorder=0)
+    ax.tick_params(colors=".28", labelsize=10, length=0, pad=7)
+    ax.set_ylabel("Mean practice gain over random search", fontsize=11, labelpad=10)
+    ax.set_xlabel("Proposal number", fontsize=11, labelpad=10)
 
-    def text(x, y, label, **kwargs):
-        ax.text(x, y, label, transform=ax.get_yaxis_transform(), va="center",
-                fontsize=10.5, color=ink, **kwargs)
-
-    text(-.50, -1.12, "Gain over random search", fontweight="bold")
-    text(1.105, -1.12, "Mean", ha="right", fontweight="bold")
-    text(1.255, -1.12, "SD", ha="right", fontweight="bold")
-    y = 0
-    for heading, rows in groups:
-        text(-.50, y, heading, fontweight="bold")
-        for label, gain, sd in rows:
-            y += 1
-            text(-.478, y, label)
-            ax.barh(y, gain, height=.48, color=blue)
-            if sd is not None:
-                ax.errorbar(gain, y, xerr=sd, fmt="none", color=ink, lw=1.1, capsize=3)
-            text(1.105, y, f"{gain:.4f}", ha="right")
-            text(1.255, y, f"{sd:.4f}" if sd is not None else "—", ha="right")
-        y += 1.35
-
+    for key, values in curves.items():
+        _, color, marker = STYLES[key]
+        end = len(values) - 1
+        ax.plot(range(end + 1), values, color=color, lw=1.9, marker=marker,
+                ms=4.8, markevery=1 if key in GROUPS else 5, markeredgewidth=.45,
+                linestyle="--" if key in GROUPS else "-",
+                markeredgecolor="white")
+    test_key(ax.inset_axes([.37, .28, .625, .72]), test_scores())
     output = ROOT / "figures"
     output.mkdir(exist_ok=True)
     for ext in ("png", "pdf"):

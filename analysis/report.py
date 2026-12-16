@@ -42,15 +42,52 @@ def print_gains(name, gains):
           f"{min(gains):8.4f} {max(gains):8.4f}")
 
 
-def select(turns):
-    """Apply the original keep rule in order. Held-out scores are absent."""
-    check([int(t["turn"]) for t in turns] == list(range(41)), "Missing or repeated proposal")
-    best = turns[0]
+def selection_history(turns, proposals):
+    """Return the retained program after each proposal, starting with the seed."""
+    check([int(t["turn"]) for t in turns] == list(range(proposals + 1)),
+          "Missing or repeated proposal")
+    kept = [turns[0]]
     for turn in turns[1:]:
         score = turn["practice_gain"]
-        if score and float(score) > float(best["practice_gain"]) + 1e-9:
-            best = turn
+        eligible = bool(score) and int(turn.get("failures", 0)) == 0
+        improved = eligible and float(score) > float(kept[-1]["practice_gain"]) + 1e-9
+        if "selected" in turn:
+            check(int(turn["selected"]) == improved, "Disclosure selection mismatch")
+        kept.append(turn if improved else kept[-1])
+    return kept
+
+
+def select(turns):
+    """Apply the original keep rule in order. Held-out scores are absent."""
+    best = selection_history(turns, 40)[-1]
     return int(best["turn"]), float(best["practice_gain"])
+
+
+def practice_curves():
+    """Average the practice score of the retained program over five searches."""
+    with (RESULTS / "practice.csv").open() as file:
+        practice = list(csv.DictReader(file))
+    with (RESULTS / "disclosure_practice.csv").open() as file:
+        disclosure = list(csv.DictReader(file))
+    with (RESULTS / "runs.csv").open() as file:
+        winners = {(r["model"], int(r["replicate"])): int(r["selected_turn"])
+                   for r in csv.DictReader(file)}
+    selected = json.loads((RESULTS / "disclosure.json").read_text())["selected_turn"]
+    curves = {}
+    for name in ("astra", "qwen", "gptoss", *GROUPS):
+        paths = []
+        if name in GROUPS:
+            rows, key, seeds, budget = disclosure, "group", range(1, 6), 9
+        else:
+            rows, key, seeds, budget = practice, "model", range(42, 47), 40
+        for seed in seeds:
+            turns = [r for r in rows if r[key] == name and int(r["replicate"]) == seed]
+            history = selection_history(turns, budget)
+            expected = selected[f"{name}-{seed:02}"] if name in GROUPS else winners[name, seed]
+            check(int(history[-1]["turn"]) == expected, f"Wrong winner for {name} {seed}")
+            paths.append([float(r["practice_gain"]) for r in history])
+        curves[name] = [mean(scores) for scores in zip(*paths, strict=True)]
+    return curves
 
 
 def search():
@@ -154,5 +191,7 @@ def disclosure():
 
 if __name__ == "__main__":
     check_archive()
+    practice_curves()
+    print("Practice histories match all 15 model and 15 disclosure selections.")
     search()
     disclosure()

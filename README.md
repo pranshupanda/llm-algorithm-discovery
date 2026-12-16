@@ -12,17 +12,21 @@ had the highest average gain over random search among the three models.
 
 Each program started with ten scored examples and had 60 seconds to request
 up to 100 more scores. **Gain** is its best score minus the best score from
-random search over valid sequences with the same start and budget. Each
-program faced 40 unseen problems. Higher is better. The query budget
-excludes the cost of developing each program.
+random search over valid sequences with the same start and budget. We
+tested each final program on 40 unseen problems. Higher is better. The
+query budget excludes the cost of developing each program.
 
-![Mean gain over random search for four reference methods, three language models and four Astra disclosure settings. GPT-6 Astra averaged 0.1201. In the separate disclosure experiment, gain rose from 0.1332 to 0.7402 with the paper and formula.](figures/performance.png)
+![Mean practice gain by proposal. GPT-6 Astra ends at 0.2004, Qwen at 0.1413 and GPT-OSS at 0.1007. In the separate nine-proposal experiment, Astra ends at 0.1634 with the interface, 0.8554 with the paper and formula, and 0.8513 with the generator code added.](figures/performance.png)
 
-Bars show mean gain under the original scoring rule. Error bars show one
-sample standard deviation (SD) across five searches or random seeds.
-The two rows without error bars each represent one run on 40 problems.
-Compare methods within each experiment. The practice sets, starting
-programs and test sets differed across experiments.
+**Lines show practice gain.** After each proposal, we averaged the
+practice gains of the five programs the evaluator kept, one per search.
+Proposal zero is the starting program. Solid lines cover 40 proposals.
+Dashed lines stop at nine.
+
+**The legend shows test gain** on unseen problems. The sample standard
+deviation (SD) measures variation across five searches or random seeds.
+We omit SD for single runs. Compare methods within each experiment because
+the starting programs, practice problems and test sets differed.
 
 **Model searches.** Each model ran five searches of 40 proposals. The
 starting optimizer used a Gaussian process to predict scores and an upper
@@ -32,7 +36,7 @@ differed across models.
 
 **What Astra knew.** GPT-6.2 Astra started from random search over valid
 sequences. All three groups had the same interface, 12 practice problems
-and 40 test problems. After nine proposals per search, mean gain was
+and 40 test problems. After nine proposals per search, mean test gain was
 0.1332 with the interface and practice feedback alone. Providing the paper
 and formula together raised it to 0.7402. Adding the generator code brought
 it to 0.7647. We saved the program with the highest test gain from each
@@ -89,10 +93,11 @@ No extra packages, GPU or model account are required.
 python3 analysis/report.py
 ```
 
-The script checks file hashes and reproduces all 15 selections from the
-recorded practice scores. It reads the fixed baseline and transfer results
-from saved summaries. See `analysis/report.py` for the selection rule and
-`benchmark/evaluator.py` for scoring.
+The script checks file hashes and replays the 15 model searches and 15
+disclosure searches from `results/practice.csv` and
+`results/disclosure_practice.csv`. It reads the baseline and transfer
+results from saved summaries. See `analysis/report.py` for the selection
+rule and `benchmark/evaluator.py` for scoring.
 
 ## Run a saved program
 
