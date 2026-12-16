@@ -1,4 +1,4 @@
-# Algorithm Discovery or Reverse Engineering? LLM-Driven Bayesian Optimization for Protein Design
+# LLM-Driven Bayesian Optimization for Protein Design
 
 We tested whether language models could improve a Bayesian optimizer for
 simulated protein design. Three models proposed **600 edits**. An automated
