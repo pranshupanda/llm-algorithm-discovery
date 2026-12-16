@@ -35,6 +35,50 @@ class ArchiveTests(unittest.TestCase):
         self.assertAlmostEqual(curves["astra"][-1], 0.2003952)
         self.assertAlmostEqual(curves["interface"][-1], 0.1634239)
 
+    def test_simple_regret_on_each_practice_set(self):
+        curves = report.practice_regrets()
+        for values in curves.values():
+            self.assertTrue(all(0 <= v <= 1 for v in values))
+            self.assertEqual(values, sorted(values, reverse=True))
+        # Independent checks from archived raw best objective values.
+        self.assertAlmostEqual(curves["astra"][-1], 1 - 0.3371749877929687)
+        self.assertAlmostEqual(curves["interface"][0], 1 - 0.13623046875)
+        self.assertAlmostEqual(curves["paper"][-1], 1 / 120)
+        self.assertAlmostEqual(curves["generator"][-1], 1 / 80)
+
+    def test_reference_scores_use_the_model_search_problems(self):
+        refs = report.reference_results()
+        self.assertEqual(set(refs), {"starter", "tuning", "hill_climb", "genetic", "random"})
+        self.assertAlmostEqual(refs["starter"]["practice"], report.practice_regrets()["astra"][0])
+        self.assertAlmostEqual(refs["random"]["practice"], 0.86322021484375)
+        self.assertAlmostEqual(refs["random"]["heldout"], 0.8360870361328125)
+        self.assertEqual(refs["starter"]["heldout"], report.heldout_starters()[0])
+        for key, expected in [("tuning", .8081), ("hill_climb", .8167), ("genetic", .8294)]:
+            self.assertIsNone(refs[key]["practice"])
+            self.assertEqual(refs[key]["n"], 5)
+            self.assertAlmostEqual(refs[key]["heldout"], expected, places=4)
+
+    def test_shared_heldout_starters(self):
+        model, disclosure = report.heldout_starters()
+        self.assertAlmostEqual(model, 0.8036870361328126)
+        self.assertAlmostEqual(disclosure, 0.8350830078125)
+
+    def test_heldout_regret_only_at_measured_checkpoints(self):
+        points = report.heldout_regrets()
+        self.assertEqual(set(points), set(report.practice_regrets()))
+        for key, values in points.items():
+            self.assertEqual(set(values), {2, 9} if key in report.GROUPS else {40})
+            self.assertTrue(all(0 <= value <= 1 for value in values.values()))
+        self.assertAlmostEqual(points["astra"][40], 0.7160064697265625)
+        self.assertAlmostEqual(points["paper"][2], 0.18174, places=5)
+        self.assertAlmostEqual(points["paper"][9], 0.094888916015625)
+
+    def test_regret_includes_the_random_reference(self):
+        self.assertEqual(report.simple_regret(0, .25), .75)
+        self.assertEqual(report.simple_regret(.75, .25), 0)
+        with self.assertRaises(ValueError):
+            report.simple_regret(-5, .25)
+
     def test_failed_proposal_keeps_previous_program(self):
         turns = [
             dict(turn=0, practice_gain="0"),
