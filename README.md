@@ -12,25 +12,41 @@ GPT-6 Astra had the lowest mean test regret of the three models.
 Run either command from the repository root. Both work on a CPU without
 an LLM account.
 
-**Verify the archived results** with Python 3.11 or later.
+**Verify the archived results.** This checks the files and replays selection
+across all 30 searches using only the Python 3.11+ standard library.
 
 ```sh
 make report
 ```
 
-This checks the archived files, replays program selection across all 30
-searches and prints the results. It uses only the Python standard library.
+Expected held-out results (first three rows)
+
+```text
+Program          n   Regret       SD     Gain
+astra            5   0.7160   0.0353   0.1201
+qwen             5   0.7668   0.0128   0.0692
+gptoss           5   0.7819   0.0326   0.0542
+```
+
 Without Make, run `python3 analysis/report.py` directly.
 
-**Run a live evaluation** with Make and `uv` on macOS or Linux.
+**Run a live evaluation.** On macOS or Linux, use Make and `uv` to set up
+`.venv`, check the starter, run Astra's full disclosure solver and run the tests.
 
 ```sh
 make reproduce
 ```
 
-This creates a Python 3.11 environment in `.venv`, installs dependencies,
-checks the original optimizer, runs Astra's full disclosure solver on one
-public problem under both scoring rules and runs the test suite.
+Example output for `s128_easy`, seed 1 (condensed from JSON)
+
+```text
+Rule       Best    Gain  Failures
+product    1.00  +0.625         0
+mean       0.50  -0.125         0
+```
+
+A successful run prints `Starter matches the reference result.` and ends
+with `OK` after 16 tests.
 
 ## Problem setup and evaluation protocol
 
