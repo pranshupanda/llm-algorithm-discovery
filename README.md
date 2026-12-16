@@ -7,6 +7,18 @@ simulated protein design. Three models proposed **600 edits**. An automated
 evaluator scored each proposal and applied a fixed selection rule.
 GPT-6 Astra had the lowest mean test regret of the three models.
 
+## Quick start
+
+From the repository root, run this command with Python 3.11 or later.
+No extra packages, GPU or LLM account are required.
+
+```sh
+python3 analysis/report.py
+```
+
+The script checks the archived files, replays program selection across
+all 30 searches and prints the results without rerunning the optimizers.
+
 ## Problem setup and evaluation protocol
 
 A **problem** is one instance of an [Ehrlich function](https://arxiv.org/abs/2407.00236),
@@ -139,27 +151,6 @@ programs and problem sets. We report results after 40 proposals in the
 model comparison and 9 in the disclosure study. These differences limit
 direct comparisons across studies.
 
-## Generating the results report
-
-Run this with Python 3.11 or later. It requires no extra packages, GPU
-or model account.
-
-```sh
-python3 analysis/report.py
-```
-
-The script checks file hashes and replays the selection decisions in
-all 30 searches. The archive calls the development set `practice`.
-Where only gains were recorded, the script computes mean regret as
-`1 − mean random best − mean gain`.
-
-`results/random_best.json` contains the random search means for the model
-comparison and the disclosure development set. We recovered the first
-two from the best scores and gains of all five selected Astra programs.
-The disclosure test results are in `results/disclosure_checkpoint2.csv` and
-`results/disclosure.json`. We report regret to three decimal places because
-some archived gains were rounded to four.
-
 ## Reproducing evaluations with saved optimizers
 
 Use Python 3.11 and uv on macOS or Linux. The 20-query check should give
@@ -182,6 +173,19 @@ seeds. Public replays use seed 1 by default and can give different results.
 The runner executes saved code locally. Three examples compile C helpers
 with `cc`. The original runs used Python 3.10 and PyTorch 2.11. To rebuild
 the figure, install `analysis/requirements.txt` and run `python analysis/plot.py`.
+
+### Archived results
+
+The archive calls the development set `practice`.
+Where only gains were recorded, `analysis/report.py` computes mean regret as
+`1 − mean random best − mean gain`.
+
+`results/random_best.json` contains the random search means for the model
+comparison and the disclosure development set. We recovered the first
+two from the best scores and gains of all five selected Astra programs.
+The disclosure test results are in `results/disclosure_checkpoint2.csv` and
+`results/disclosure.json`. We report regret to three decimal places because
+some archived gains were rounded to four.
 
 We adapted the evaluators, saved programs and results from the collaborative
 [protein-design-bo project](https://github.com/pranshupanda/protein-design-bo)
